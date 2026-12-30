@@ -211,7 +211,9 @@ const pick=a=>a[Math.random()*a.length|0];
 const show=id=>{document.querySelectorAll('.s').forEach(s=>s.hidden=s.id!==id)};
 const tileSvg=(c,w,v='-1 -.62 2 1.4')=>`<svg viewBox="${v}">${shade(-.36,-.36,1,1,.12)}${tile(sym,c,w)}</svg>`;
 /* ---------- players talk over a relay, encrypted with the room code in the link ---------- */
-const BROKERS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'];
+const BROKERS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt',
+  // on the ordinary web port, for venue networks that block the others
+  'wss://mqtt.eclipseprojects.io:443/mqtt','wss://public:public@public.cloud.shiftr.io:443'];
 const rnd=n=>[...crypto.getRandomValues(new Uint8Array(n))].map(b=>'abcdefghjkmnpqrstuvwxyz23456789'[b%31]).join('');
 const now=()=>Date.now();
 const store={get(){try{return JSON.parse(sessionStorage.getItem('match'))||{}}catch{return{}}},set(v){try{sessionStorage.setItem('match',JSON.stringify(v))}catch{}}};
@@ -239,7 +241,7 @@ async function send(extra){
 }
 function hear(m){
   if(!m||typeof m.i!='string'||m.i===id||typeof m.s!='number')return;
-  const p=peers.get(m.i);if(p&&p.s>=m.s)return; // the second relay repeats every message
+  const p=peers.get(m.i);if(p&&p.s>=m.s)return; // the other relays repeat every message
   if(m.x){peers.delete(m.i);if(want===m.i&&!done)unpair('الماتش طلع من اللعبة، ندوّر لك غيره');return}
   const a=Array.isArray(m.a)&&m.a.every(Number.isFinite)?{lat:m.a[0],lng:m.a[1],acc:m.a[2]}:p?.a;
   const wasJ=p?.j;peers.set(m.i,{s:m.s,w:m.w,h:!!m.h,j:!!m.j,d:!!m.d,a,t:now()});
