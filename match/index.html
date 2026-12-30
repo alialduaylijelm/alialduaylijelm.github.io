@@ -30,6 +30,23 @@ button:focus-visible,[tabindex]:focus-visible{outline:3px solid #2f7fc4;outline-
 </style>
 </head>
 <body>
+<style>
+#host{position:relative;height:100%;display:grid;grid-template-columns:1.05fr 1fr;align-items:center;gap:3vw;padding:4vh 5vw;overflow:hidden}
+#host[hidden]{display:none}
+#host h1{font-size:clamp(44px,6.4vw,120px);line-height:1.1}
+#host p{font-size:clamp(20px,2.1vw,40px);line-height:1.5;margin:1.5vh 0 0;max-width:22em}
+#hostArt{height:48vh;margin-top:1vh}#hostArt svg{width:100%;height:100%}
+#host .side{justify-self:center;text-align:center;width:min(64vh,38vw)}
+#hostQr{background:#fff;border-radius:3vh;padding:4vh;box-shadow:0 1.6vh 0 #d9cbe9;aspect-ratio:1}#hostQr svg{width:100%;height:100%}
+#cnt{display:flex;justify-content:center;gap:4vw;margin-top:4vh;font-size:clamp(17px,1.6vw,30px);color:var(--soft)}
+#cnt b{display:block;font-size:clamp(34px,4vw,76px);line-height:1.1;color:var(--pur);font-weight:800}#cnt div+div b{color:#217a50}
+@media(max-width:800px){#host{grid-template-columns:1fr;text-align:center;padding:3vh 6vw}#host .side{width:min(48vh,80vw)}#hostArt{height:20vh}}
+#hs{font-size:clamp(14px,1.1vw,20px);color:var(--cor);min-height:1.6em;margin-top:1vh}
+</style>
+<section id="host" hidden>
+  <div><h1>وين الماتش؟</h1><p>امسح الكود بجوالك وخذ رمزك. فيه شخص واحد هنا معه نفس الرمز، لقّه والهدية لكم أنتم الاثنين.</p><div id="hostArt"></div></div>
+  <div class="side"><div id="hostQr"></div><div id="cnt"><div><b id="cIn">0</b>دخلوا اللعبة</div><div><b id="cOk">0</b>لقوا الماتش</div></div><div id="hs" role="status"></div></div>
+</section>
 <div id="app">
 
 <style>
@@ -55,23 +72,18 @@ button:focus-visible,[tabindex]:focus-visible{outline:3px solid #2f7fc4;outline-
   <h2>هذا رمزك</h2>
   <p class="in" id="symName"></p>
   <div class="art" id="big"></div>
-  <p class="in" style="margin:0 0 14px;color:var(--ink);font-weight:500">ابحث عن الماتش حقك</p>
+  <p class="in" style="margin:0 0 14px;color:var(--ink);font-weight:500" id="rs" role="status">ابحث عن الماتش حقك</p>
   <button id="openMap">افتح الخريطة</button>
 </section>
 
 <style>
-#wait .qr{width:min(230px,58vw);aspect-ratio:1;background:#fff;border-radius:24px;padding:16px;box-shadow:0 8px 0 #e3d8ea}
-#wait .qr svg{width:100%;height:100%}
 #ws{min-height:52px;margin:0 0 14px;color:var(--ink);font-weight:500}
 .dots i{display:inline-block;width:14px;height:14px;margin:0 4px;border-radius:4px;background:#a07bd3;animation:dt 1.2s infinite}.dots i:nth-child(2){background:#5fbaf0;animation-delay:.15s}.dots i:nth-child(3){background:#e56f55;animation-delay:.3s}@keyframes dt{40%{transform:translateY(-9px)}80%{transform:none}}
 </style>
 <section class="s c" id="wait" hidden>
-  <h2>ندوّر لك ماتش</h2>
-  <p>امسح الكود بالجوال الثاني عشان يدخل معك</p>
-  <div class="art"><div class="qr" id="roomQr"></div></div>
-  <div class="dots" aria-hidden="true"><i></i><i></i><i></i></div>
-  <p id="ws" role="status"></p>
-  <button id="copy">انسخ الرابط</button>
+  <h2 id="wt">نجهّز رمزك</h2>
+  <div class="art"><div><div class="dots" aria-hidden="true"><i></i><i></i><i></i></div><p id="ws" role="status" style="font-size:17px;margin-top:22px"></p></div></div>
+  <button id="retry" hidden>سمحت له، جرّب مرة ثانية</button>
   <div class="note">موقعك يظهر للماتش بس، ويوقف إذا قفلت الصفحة</div>
 </section>
 
@@ -86,9 +98,10 @@ button:focus-visible,[tabindex]:focus-visible{outline:3px solid #2f7fc4;outline-
 #sheet{position:relative;z-index:2;background:#fff;border-radius:24px 24px 0 0;padding:16px 20px max(18px,env(safe-area-inset-bottom,0px));box-shadow:0 -8px 30px #4a2f7c1f}
 #sheet b{font-size:18px;display:block;line-height:1.45}#sheet p{margin:2px 0 12px;font-size:15px}
 #sheet .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}#sheet button{font-size:16px;padding:10px}
+button:disabled{opacity:.4;pointer-events:none}
 button.alt{background:#eee6f7;color:var(--pur);box-shadow:0 6px 0 #d5c6ea}
 .mk{width:84px;height:100px;pointer-events:none}.mk svg{width:100%;height:100%}
-.mk.old{opacity:.45}
+.mk.you{width:92px;height:130px}.mk.old{opacity:.6}
 #gl .maplibregl-ctrl-top-left{top:92px;left:4px}.maplibregl-ctrl-attrib{font:11px Alexandria,Tahoma,sans-serif}
 </style>
 <section class="s" id="map" hidden>
@@ -202,8 +215,9 @@ const giftBox=(c='coral')=>{const w=1.3;return box(-w/2,-w/2,-.4,w,w,.8,c)+box(-
   s+=pawn(0,-3,0,'blue',1.35)+pawn(0,3,0,'coral',1.35);
   s+=shade(2.55,.75,1.2,1.2)+die(2.2,.4,0,1.05);
   s+=shade(-3.1,-.9,1.4,1.4,.1)+`<g class="bob">${cubeQ(-3.1,-.9,1.5,1.4)}</g>`;
-  s+=`<g class="bob" style="animation-duration:2.6s">${box(-3.6,-3.6,0,.45,.45,.45,'blue')}${box(2.9,-.9,0,.4,.4,.4,'purple')}</g>`;
+  s+=`<g class="bob" style="animation-name:b1;animation-duration:2.6s">${box(-3.6,-3.6,0,.45,.45,.45,'blue')}${box(2.9,-.9,0,.4,.4,.4,'purple')}</g>`;
   $('hero').innerHTML=`<svg viewBox="-3.5 -4 7 7.4" role="img" aria-label="لوحة لعبة مجسمة ولاعبين يدورون بعض">${s}</svg>`.replace('class="bob"','class="bob" style="animation-name:b1"').replace(/<\/svg>$/,'<style>@keyframes b1{to{transform:translateY(-.25px)}}</style></svg>');
+  $('hostArt').innerHTML=$('hero').innerHTML.replace('-3.5 -4 7 7.4','-3.6 -4.6 7.2 8');
 }
 /* ---------- state ---------- */
 let sym='star',col='purple';
@@ -217,12 +231,18 @@ const BROKERS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mq
 const rnd=n=>[...crypto.getRandomValues(new Uint8Array(n))].map(b=>'abcdefghjkmnpqrstuvwxyz23456789'[b%31]).join('');
 const now=()=>Date.now();
 const store={get(){try{return JSON.parse(sessionStorage.getItem('match'))||{}}catch{return{}}},set(v){try{sessionStorage.setItem('match',JSON.stringify(v))}catch{}}};
+// laptops, tablets and TVs show the code; whoever scans it plays (?p marks a scanned link)
+const host=Math.min(screen.width,screen.height)>=600&&!new URLSearchParams(location.search).has('p');
+const okRoom=s=>/^[a-z0-9]{6,32}$/.test(s||'');
 let room=location.hash.slice(1);
-if(!/^[a-z0-9]{6,32}$/.test(room)){room=rnd(16);history.replaceState(null,'','#'+room)}
+if(!okRoom(room)){room='';if(host){try{room=localStorage.getItem('match-room')||''}catch{}if(!okRoom(room))room=rnd(16);history.replaceState(null,'','#'+room)}}
+if(host)try{localStorage.setItem('match-room',room)}catch{}
 const old=store.get(),keep=old.room===room;
 let id=keep&&old.id||rnd(12),want=keep&&old.want||null,paired=!!(keep&&old.paired),wantAt=now(),lostAt=0;
+const KS=['purple','blue','coral','peach'],KN=40,anyK=()=>crypto.getRandomValues(new Uint8Array(1))[0]%KN;
+let k=keep&&old.k!=null?old.k:anyK(),tj=keep&&old.tj||now(),shown=keep&&old.shown!=null?old.shown:k,connAt=0;
 let done=false,holding=false,joining=false,seq=now(),started=false,key,topic,links=[],pos=null,geoErr=0,watch=null,heading=null,startAt=0;
-const peers=new Map(),save=()=>store.set({room,id,want,paired});
+const peers=new Map(),save=()=>store.set({room,id,want,paired,k,tj,shown});
 const at=()=>document.querySelector('.s:not([hidden])').id;
 const mateP=()=>want&&peers.get(want);
 const te=new TextEncoder(),sha=async s=>new Uint8Array(await crypto.subtle.digest('SHA-256',te.encode(s)));
@@ -230,23 +250,25 @@ async function connect(){
   key=await crypto.subtle.importKey('raw',await sha('key:'+room),'AES-GCM',false,['encrypt','decrypt']);
   topic='wainmatch/'+[...await sha('topic:'+room)].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('');
   links=BROKERS.map(u=>{const c=mqtt.connect(u,{clientId:'wm'+rnd(12),reconnectPeriod:2500,connectTimeout:9000});
-    c.on('connect',()=>{c.subscribe(topic);send()});c.on('error',()=>{});
+    c.on('connect',()=>{connAt=connAt||now();c.subscribe(topic);send()});c.on('error',()=>{});
     c.on('message',async(_,m)=>{try{const b=new Uint8Array(m),t=await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},key,b.slice(12));hear(JSON.parse(new TextDecoder().decode(t)))}catch{}});return c});
 }
 async function send(extra){
-  if(!key)return;const near=paired&&pos;
-  const m={i:id,s:++seq,w:want,h:holding,j:joining,d:done,...(near?{a:[+pos.lat.toFixed(6),+pos.lng.toFixed(6),Math.round(pos.acc)]}:{}),...extra};
+  if(!key||host||!started&&!extra)return;const near=paired&&pos;
+  const m={i:id,s:++seq,w:want,h:holding,j:joining,d:done,l:!!pos,k,t:tj,...(near?{a:[+pos.lat.toFixed(6),+pos.lng.toFixed(6),Math.round(pos.acc)]}:{}),...extra};
   const iv=crypto.getRandomValues(new Uint8Array(12)),c=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},key,te.encode(JSON.stringify(m)))),o=new Uint8Array(12+c.length);
   o.set(iv);o.set(c,12);for(const l of links)if(l.connected)l.publish(topic,o);
 }
 function hear(m){
   if(!m||typeof m.i!='string'||m.i===id||typeof m.s!='number')return;
+  if(host)return tally(m);
   const p=peers.get(m.i);if(p&&p.s>=m.s)return; // the other relays repeat every message
   if(m.x){peers.delete(m.i);if(want===m.i&&!done)unpair('الماتش طلع من اللعبة، ندوّر لك غيره');return}
   const a=Array.isArray(m.a)&&m.a.every(Number.isFinite)?{lat:m.a[0],lng:m.a[1],acc:m.a[2]}:p?.a;
-  const wasJ=p?.j;peers.set(m.i,{s:m.s,w:m.w,h:!!m.h,j:!!m.j,d:!!m.d,a,t:now()});
+  const wasJ=p?.j;peers.set(m.i,{s:m.s,w:m.w,h:!!m.h,j:!!m.j,d:!!m.d,l:!!m.l,k:Number.isInteger(m.k)&&m.k>=0&&m.k<KN?m.k:0,tj:+m.t||0,a,t:now()});
   if(!started)return;pair();
   if(paired&&m.i===want){
+    face();
     if(m.j&&!wasJ&&!joining&&!done&&['map','flag'].includes(at()))openJoin();
     if(at()==='join'){both();if(m.d&&!done)matched()}
     if(at()==='map')update();
@@ -257,16 +279,36 @@ function pair(){
   if(done)return;const t=now(),p=mateP();
   if(paired){if(p&&p.w!==id){lostAt=lostAt||t;if(t-lostAt>6000)unpair('الماتش طلع من اللعبة، ندوّر لك غيره')}else lostAt=0;return}
   if(want){if(p?.w===id)return onPair();if(t-wantAt>4000&&(!p||p.w||t-p.t>8000)){want=null}else return}
-  const live=[...peers].filter(([,q])=>t-q.t<8000).sort((a,b)=>a[0]<b[0]?-1:1),claim=live.find(([,q])=>q.w===id),free=live.filter(([,q])=>!q.w);
+  if(!pos)return; // only people who can be seen on the map get matched
+  const live=[...peers].filter(([,q])=>t-q.t<8000&&(q.l||q.w===id)).sort((a,b)=>a[0]<b[0]?-1:1),claim=live.find(([,q])=>q.w===id),free=live.filter(([,q])=>!q.w);
   if(claim)want=claim[0];else if(free.length&&id<free[0][0])want=free[0][0];
   if(want){wantAt=t;if(peers.get(want).w===id)onPair();send()}
 }
-function onPair(){paired=true;lostAt=0;save();send();reveal()}
-function unpair(msg){want=null;paired=false;joining=holding=false;peers.forEach(p=>p.a=null);save();show('wait');waitMsg=msg;status()}
+function onPair(){paired=true;lostAt=0;waitMsg='';save();send();face();if(at()==='wait')reveal();else if(at()==='map')update();note()}
+function unpair(msg){want=null;paired=false;joining=holding=false;clearInterval(hi);peers.forEach(p=>p.a=null);tj=now();k=freeK();waitMsg=msg;face();reveal();send()}
+// a pair wears the symbol of whoever joined first, so nobody waiting sees theirs change
+const freeK=()=>{const used=new Set([...peers.values()].filter(p=>now()-p.t<15000).map(p=>p.k));let c=anyK();for(let i=0;i<KN&&used.has(c);i++)c=(c+7)%KN;return c};
+function face(){
+  const p=paired&&mateP(),n=!paired?k:p?(p.tj<tj||p.tj===tj&&want<id?p.k:k):shown,was=sym+col;
+  shown=n;sym=Object.keys(SYM)[n%10];col=KS[n/10|0];save();
+  if(was!==sym+col){if(at()==='reveal')reveal();if(at()==='map')openMap();if(at()==='join')$('half').innerHTML=tileSvg(col,1,'-.95 -.6 1.9 1.4')}
+}
 let waitMsg='';
+const note=()=>{$('rs').textContent=paired?'ابحث عن الماتش حقك':waitMsg||'اللي معه نفس رمزك باقي ما دخل، بيطلع لك على الخريطة أول ما يمسح الكود'};
 function status(){
-  const on=links.some(l=>l.connected);
-  $('ws').textContent=geoErr===1?'إذن الموقع مقفّل. فعّله للمتصفح من إعدادات الجوال وحدّث الصفحة':!on&&now()-startAt>12000?'ما قدرنا نتصل، تأكد من النت':waitMsg||(pos?'موقعك جاهز، باقي الجوال الثاني':'اسمح للموقع إذا طلعت لك الرسالة');
+  const on=links.some(l=>l.connected),no=geoErr===1;
+  $('wt').textContent=no?'نحتاج موقعك':'نجهّز رمزك';$('retry').hidden=!no;
+  $('ws').textContent=no?'بدون الموقع ما يقدر الماتش يلقاك. افتح إعدادات الجوال، ثم إعدادات المتصفح، واسمح بالموقع':!pos?(geoErr?'ما قدرنا نحدد موقعك، قرّب من شباك وانتظر شوي':'اسمح للموقع إذا طلعت لك الرسالة'):!on&&now()-startAt>12000?'ما قدرنا نتصل، تأكد من النت':'ثواني وندوّر لك الماتش';
+  if(pos&&on&&now()-Math.max(connAt,startAt)>2200){if(!paired&&!want){k=freeK();face()}if(!want||paired)reveal()}
+}
+/* the big screen only counts */
+const seen=new Set(old.room===room&&old.seen||[]),met=new Set(old.room===room&&old.met||[]);
+function tally(m){if(m.x)return;seen.add(m.i);if(m.d)met.add(m.i);store.set({room,seen:[...seen],met:[...met]});count()}
+const count=()=>{$('cIn').textContent=seen.size;$('cOk').textContent=met.size};
+function openHost(){
+  $('app').hidden=true;$('app').style.display='none';$('host').hidden=false;count();connect();
+  const u=new URL(location.href);u.search='?p';u.hash=room;$('hostQr').innerHTML=qrSvg(u.href,'M');
+  const t=now();setInterval(()=>{$('hs').textContent=links.some(l=>l.connected)||now()-t<12000?'':'الشاشة مو متصلة، تأكد من النت'},2000);
 }
 setInterval(()=>{if(!started)return;pair();send();if(at()==='wait')status();if(at()==='map')update()},1200);
 
@@ -277,7 +319,7 @@ function locate(){
   watch=navigator.geolocation.watchPosition(({coords:c})=>{geoErr=0;
     const n={lat:c.latitude,lng:c.longitude,acc:c.accuracy};
     // steady the dot: blend small jitters, trust big or sharper moves
-    if(pos){const d=metres(pos,n),k=d>Math.max(25,n.acc)?1:Math.min(1,Math.max(.3,pos.acc/(pos.acc+n.acc)));n.lat=pos.lat+(n.lat-pos.lat)*k;n.lng=pos.lng+(n.lng-pos.lng)*k}
+    if(at()==='wait')setTimeout(status);if(pos){const d=metres(pos,n),k=d>Math.max(25,n.acc)?1:Math.min(1,Math.max(.3,pos.acc/(pos.acc+n.acc)));n.lat=pos.lat+(n.lat-pos.lat)*k;n.lng=pos.lng+(n.lng-pos.lng)*k}
     pos=n;if(at()==='map')update()},e=>{geoErr=e.code;if(at()==='map')update()},{enableHighAccuracy:true,maximumAge:1000,timeout:20000});
 }
 const rad=Math.PI/180;
@@ -299,17 +341,13 @@ function qrSvg(text,level){const q=qrcode(0,level);q.addData(text);q.make();cons
 function begin(){
   compass();locate();awake();
   if(!started){started=true;startAt=now();if(!key)connect()}
-  $('roomQr').innerHTML=qrSvg(location.href,'M');waitMsg='';
-  if(paired)reveal();else{show('wait');status()}
+  waitMsg='';face();if(paired)reveal();else{show('wait');status()}
 }
 function reveal(){
-  // both phones work the same symbol out of the two ids
-  const h=[...[id,want].sort().join('')].reduce((a,c)=>(a*31+c.charCodeAt(0))>>>0,7),S=Object.keys(SYM),cs=['purple','blue','coral','peach'];
-  sym=S[h%S.length];col=cs[(h>>>8)%4];
   $('symName').textContent=`${SYM[sym][0]} باللون ال${PAL[col][3]}`;
   $('big').innerHTML=`<svg viewBox="-1.05 -1.25 2.1 2.2"><g class="tile">${shade(-.36,-.36,1,1,.12)}${tile(sym,col,1)}</g><g class="box">${cubeQ(-.45,-.45,-.1,.9)}</g></svg>`;
   $('big').querySelector('.box').style.transformOrigin='0 0';
-  show('reveal');
+  note();show('reveal');
 }
 
 /* ---------- real map in the game's colours ---------- */
@@ -352,10 +390,10 @@ const ring=(p,c)=>({type:'Feature',properties:{c},geometry:{type:'Polygon',coord
 let turn=0;
 function aim(){const p=mateP()?.a;if(!p||!pos||!gl)return;const a=bearing(pos,p)-(heading??gl.getBearing()),d=((a-turn)%360+540)%360-180;turn+=d;const s=$('dir').firstChild;if(s)s.style.transform=`rotate(${turn}deg)`}
 function update(){
-  const m=mateP(),p=m?.a,c=PAL[col][2],stale=!m||now()-m.t>12000,both=pos&&p,d=both?metres(pos,p):0,err=both?Math.hypot(pos.acc,p.acc):0,near=both&&d<Math.max(20,Math.min(err,60));
+  const m=paired?mateP():null,p=m?.a,c=PAL[col][2],stale=!m||now()-m.t>12000,both=pos&&p,d=both?metres(pos,p):0,err=both?Math.hypot(pos.acc,p.acc):0,near=both&&d<Math.max(20,Math.min(err,60));
   if(gl?.ok){
     if(pos){mMe??=new maplibregl.Marker({element:mk(`<svg viewBox="-1 -2.3 2 2.4">${pawn(0,0,0,'white',1.35).replace(/#ffffff/g,'#3d2670').replace(/#e6def1/g,'#2a1c52').replace(/#cfc3e2/g,'#1c1238')}<g transform="translate(0 -1.8)"><rect x="-.6" y="-.36" width="1.2" height=".72" rx=".36" fill="#2a1c52" stroke="#fff" stroke-width=".07"/><text y=".16" text-anchor="middle" font-family="Alexandria,Tahoma" font-weight="700" font-size=".44" fill="#fff">أنت</text></g></svg>`),anchor:'bottom'}).setLngLat([pos.lng,pos.lat]).addTo(gl);mMe.setLngLat([pos.lng,pos.lat])}
-    if(p){mMate??=new maplibregl.Marker({element:mk(`<svg viewBox="-1.25 -1.75 2.5 2.95"><path d="M0 1.1L-.45.2H.45z" fill="${c}"/><rect x="-1.15" y="-1.35" width="2.3" height="1.7" rx=".42" fill="#fff" stroke="${c}" stroke-width=".1"/><g transform="translate(0 -.55)">${tile(sym,col,1,.14)}</g></svg>`),anchor:'bottom'}).setLngLat([p.lng,p.lat]).addTo(gl);mMate.setLngLat([p.lng,p.lat]);mMate.getElement().classList.toggle('old',stale)}
+    if(p){mMate??=new maplibregl.Marker({element:mk(`<svg viewBox="-1.25 -2.35 2.5 3.55"><path d="M0 1.1L-.45.2H.45z" fill="${c}"/><rect x="-1.2" y="-2.3" width="2.4" height=".8" rx=".4" fill="${c}"/><text y="-1.73" text-anchor="middle" font-family="Alexandria,Tahoma" font-weight="700" font-size=".46" fill="#fff">اللي تدوره</text><rect x="-1.15" y="-1.35" width="2.3" height="1.7" rx=".42" fill="#fff" stroke="${c}" stroke-width=".1"/><g transform="translate(0 -.55)">${tile(sym,col,1,.14)}</g></svg>`),anchor:'bottom'}).setLngLat([p.lng,p.lat]).addTo(gl);mMate.setLngLat([p.lng,p.lat]);mMate.getElement().classList.add('you');mMate.getElement().classList.toggle('old',stale)}
     gl.getSource('acc').setData(fc([...(pos?[ring(pos,'#2a1c52')]:[]),...(p?[ring(p,c)]:[])]));
     gl.getSource('way').setData(fc(both?[{type:'Feature',properties:{c},geometry:{type:'LineString',coordinates:[[pos.lng,pos.lat],[p.lng,p.lat]]}}]:[]));
     if(follow&&now()-fitAt>2500&&(pos||p)){const first=!fitAt;fitAt=now();const A=pos||p,B=p||pos;
@@ -365,11 +403,12 @@ function update(){
     aim();
   }
   $('dir').style.visibility=both&&!near?'':'hidden';
-  $('dist').textContent=!both?'لحظة…':near?'قريب منك مرة':d<1000?`${Math.round(d/5)*5} متر`:`${(d/1000).toFixed(1)} كم`;
-  $('acc').textContent=both?`الدقة تقريبًا ${Math.round(err)} متر`:'نحدد المواقع';
-  const T=geoErr===1?['إذن الموقع مقفّل','فعّله للمتصفح من إعدادات الجوال وحدّث الصفحة.']:!pos?['نحدد موقعك','يكون أسرع وأدق قريب من شباك أو برا.']:stale?['اتصال الماتش وقف','ممكن قفل شاشته، هذا آخر مكان كان فيه.']:!p?['ننتظر موقع الماتش','لازم يسمح للموقع من جواله.']:near?['الماتش حولك، طالع يمين ويسار','ارفع رمزك فوق عشان يشوفك.']:['امش ناحية الماتش','اتبع السهم، والخريطة تتحدث وأنتم تمشون.'];
+  if(!p&&mMate){mMate.remove();mMate=null}$('found').disabled=!paired;
+  $('dist').textContent=!paired?'ننتظر الماتش':!both?'لحظة…':near?'قريب منك مرة':d<1000?`${Math.round(d/5)*5} متر`:`${(d/1000).toFixed(1)} كم`;
+  $('acc').textContent=both?`الدقة تقريبًا ${Math.round(err)} متر`:!paired?'باقي ما دخل اللعبة':'نحدد المواقع';
+  const T=geoErr===1?['إذن الموقع مقفّل','فعّله للمتصفح من إعدادات الجوال وحدّث الصفحة.']:!pos?['نحدد موقعك','يكون أسرع وأدق قريب من شباك أو برا.']:!paired?['اللي معه نفس رمزك باقي ما دخل','أول ما يمسح الكود من الشاشة يطلع لك هنا.']:stale?['اتصال الماتش وقف','ممكن قفل شاشته، هذا آخر مكان كان فيه.']:!p?['ننتظر موقع الماتش','لازم يسمح للموقع من جواله.']:near?['الماتش حولك، طالع يمين ويسار','ارفع رمزك فوق عشان يشوفك.']:['امش ناحية الماتش','اتبع السهم، والخريطة تتحدث وأنتم تمشون.'];
   $('st').textContent=T[0];$('sd').textContent=T[1];
-  $('fresh').hidden=!(stale&&(!m||now()-m.t>30000));
+  $('fresh').hidden=!(paired&&stale&&(!m||now()-m.t>30000));
 }
 
 /* ---------- join ---------- */
@@ -411,10 +450,12 @@ function openGift(){
   show('gift');
 }
 /* ---------- wiring ---------- */
-if(keep&&paired)$('go').textContent='كمّل اللعبة';
+if(host)openHost();
+else if(!room){$('go').disabled=true;$('go').textContent='امسح الكود من الشاشة الكبيرة';}
+if(!host&&keep&&paired)$('go').textContent='كمّل اللعبة';
 $('go').onclick=begin;
-$('again').onclick=()=>{send({x:1});id=rnd(12);want=null;paired=done=joining=holding=false;peers.clear();save();$('go').textContent='عطني رمزي';show('home');started=false};
-$('copy').onclick=()=>navigator.clipboard.writeText(location.href).then(()=>{$('copy').textContent='انتسخ';setTimeout(()=>$('copy').textContent='انسخ الرابط',1800)}).catch(()=>{});
+$('again').onclick=()=>{send({x:1});id=rnd(12);want=null;paired=done=joining=holding=false;peers.clear();tj=now();k=anyK();save();$('go').textContent='عطني رمزي';show('home');started=false};
+$('retry').onclick=()=>location.reload();
 $('openMap').onclick=openMap;$('re').onclick=()=>{follow=true;fitAt=0;update()};
 $('found').onclick=openJoin;$('back').onclick=()=>{let_go();joining=false;send();openMap()};
 $('fresh').onclick=()=>unpair('');
