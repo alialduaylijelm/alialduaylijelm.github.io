@@ -121,6 +121,25 @@ button.alt{background:#eee6f7;color:var(--pur);box-shadow:0 6px 0 #d5c6ea}
 </section>
 
 <style>
+#meet h2{font-size:25px}#meet p{font-size:15px}
+#mine{display:inline-flex;gap:12px;align-items:center;margin:14px auto 0;padding:12px 18px;border-radius:16px}
+#mine svg{width:24px;height:24px;fill:#fff}
+#life{width:132px;height:5px;border-radius:3px;background:#e9dfe8;margin:12px auto 0;overflow:hidden}#life i{display:block;height:100%;background:var(--pur);transition:width 1s linear}
+#slots{display:flex;justify-content:center;gap:12px;margin:12px 0 4px;direction:rtl}
+#slots i{width:58px;height:58px;border-radius:16px;border:3px dashed #cdbfe2;display:grid;place-items:center}#slots i.on{border:0;background:var(--pur)}#slots svg{width:36px;fill:#fff}
+#slots.bad{animation:bad .4s}@keyframes bad{25%{transform:translateX(-9px)}75%{transform:translateX(9px)}}
+#pad{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:9px;margin-top:10px}
+#pad button{min-height:0;aspect-ratio:1;padding:10px;background:#fff;box-shadow:0 4px 0 #dccfea;border-radius:14px}#pad svg{width:100%;fill:var(--pur)}
+</style>
+<section class="s c" id="meet" hidden>
+  <h2>لازم تكونون جنب بعض</h2>
+  <p>ورّ الماتش هذي الرموز من جوالك</p>
+  <div><div id="mine"></div><div id="life"><i></i></div></div>
+  <div style="margin:auto 0"><p id="mt" role="status" style="color:var(--ink);font-weight:500">اضغط الرموز اللي في شاشة الماتش بالترتيب</p><div id="slots"><i></i><i></i><i></i></div><div id="pad"></div></div>
+  <button class="txt" id="back2">رجوع للخريطة</button>
+</section>
+
+<style>
 #join .stage{flex:1;position:relative;min-height:0;margin:0 -20px}
 #half{position:absolute;top:50%;left:100%;width:min(330px,82vw);transform:translate(-50%,-50%);transition:left .65s cubic-bezier(.3,1.3,.5,1)}
 #edge{position:absolute;right:0;top:12%;bottom:12%;border-right:4px dashed #cdbfe2;transition:opacity .3s}
@@ -241,7 +260,7 @@ const old=store.get(),keep=old.room===room;
 let id=keep&&old.id||rnd(12),want=keep&&old.want||null,paired=!!(keep&&old.paired),wantAt=now(),lostAt=0;
 const KS=['purple','blue','coral','peach'],KN=40,anyK=()=>crypto.getRandomValues(new Uint8Array(1))[0]%KN;
 let k=keep&&old.k!=null?old.k:anyK(),tj=keep&&old.tj||now(),shown=keep&&old.shown!=null?old.shown:k,connAt=0;
-let done=false,holding=false,joining=false,seq=now(),started=false,key,topic,links=[],pos=null,geoErr=0,watch=null,heading=null,startAt=0;
+let verified=false,done=false,holding=false,joining=false,seq=now(),started=false,key,topic,links=[],pos=null,geoErr=0,watch=null,heading=null,startAt=0;
 const peers=new Map(),save=()=>store.set({room,id,want,paired,k,tj,shown});
 const at=()=>document.querySelector('.s:not([hidden])').id;
 const mateP=()=>want&&peers.get(want);
@@ -255,7 +274,7 @@ async function connect(){
 }
 async function send(extra){
   if(!key||host||!started&&!extra)return;const near=paired&&pos;
-  const m={i:id,s:++seq,w:want,h:holding,j:joining,d:done,l:!!pos,k,t:tj,...(near?{a:[+pos.lat.toFixed(6),+pos.lng.toFixed(6),Math.round(pos.acc)]}:{}),...extra};
+  const m={i:id,s:++seq,w:want,h:holding,j:joining,v:verified,d:done,l:!!pos,k,t:tj,...(near?{a:[+pos.lat.toFixed(6),+pos.lng.toFixed(6),Math.round(pos.acc)]}:{}),...extra};
   const iv=crypto.getRandomValues(new Uint8Array(12)),c=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},key,te.encode(JSON.stringify(m)))),o=new Uint8Array(12+c.length);
   o.set(iv);o.set(c,12);for(const l of links)if(l.connected)l.publish(topic,o);
 }
@@ -265,11 +284,11 @@ function hear(m){
   const p=peers.get(m.i);if(p&&p.s>=m.s)return; // the other relays repeat every message
   if(m.x){peers.delete(m.i);if(want===m.i&&!done)unpair('الماتش طلع من اللعبة، ندوّر لك غيره');return}
   const a=Array.isArray(m.a)&&m.a.every(Number.isFinite)?{lat:m.a[0],lng:m.a[1],acc:m.a[2]}:p?.a;
-  const wasJ=p?.j;peers.set(m.i,{s:m.s,w:m.w,h:!!m.h,j:!!m.j,d:!!m.d,l:!!m.l,k:Number.isInteger(m.k)&&m.k>=0&&m.k<KN?m.k:0,tj:+m.t||0,a,t:now()});
+  peers.set(m.i,{s:m.s,w:m.w,h:!!m.h,j:!!m.j,v:!!m.v,d:!!m.d,l:!!m.l,k:Number.isInteger(m.k)&&m.k>=0&&m.k<KN?m.k:0,tj:+m.t||0,a,t:now()});
   if(!started)return;pair();
   if(paired&&m.i===want){
     face();
-    if(m.j&&!wasJ&&!joining&&!done&&['map','flag'].includes(at()))openJoin();
+    if(m.v&&!done&&at()==='meet')openJoin(); // only once this phone is in the step too
     if(at()==='join'){both();if(m.d&&!done)matched()}
     if(at()==='map')update();
   }
@@ -285,13 +304,13 @@ function pair(){
   if(want){wantAt=t;if(peers.get(want).w===id)onPair();send()}
 }
 function onPair(){paired=true;lostAt=0;waitMsg='';save();send();face();if(at()==='wait')reveal();else if(at()==='map')update();note()}
-function unpair(msg){want=null;paired=false;joining=holding=false;clearInterval(hi);peers.forEach(p=>p.a=null);tj=now();k=freeK();waitMsg=msg;face();reveal();send()}
+function unpair(msg){want=null;paired=false;verified=joining=holding=false;clearInterval(hi);peers.forEach(p=>p.a=null);tj=now();k=freeK();waitMsg=msg;face();reveal();send()}
 // a pair wears the symbol of whoever joined first, so nobody waiting sees theirs change
 const freeK=()=>{const used=new Set([...peers.values()].filter(p=>now()-p.t<15000).map(p=>p.k));let c=anyK();for(let i=0;i<KN&&used.has(c);i++)c=(c+7)%KN;return c};
 function face(){
   const p=paired&&mateP(),n=!paired?k:p?(p.tj<tj||p.tj===tj&&want<id?p.k:k):shown,was=sym+col;
   shown=n;sym=Object.keys(SYM)[n%10];col=KS[n/10|0];save();
-  if(was!==sym+col){if(at()==='reveal')reveal();if(at()==='map')openMap();if(at()==='join')$('half').innerHTML=tileSvg(col,1,'-.95 -.6 1.9 1.4')}
+  if(was!==sym+col){if(at()==='reveal')reveal();if(at()==='map')openMap();if(at()==='meet')drawMine();if(at()==='join')$('half').innerHTML=tileSvg(col,1,'-.95 -.6 1.9 1.4')}
 }
 let waitMsg='';
 const note=()=>{$('rs').textContent=paired?'ابحث عن الماتش حقك':waitMsg||'اللي معه نفس رمزك باقي ما دخل، بيطلع لك على الخريطة أول ما يمسح الكود'};
@@ -403,13 +422,33 @@ function update(){
     aim();
   }
   $('dir').style.visibility=both&&!near?'':'hidden';
-  if(!p&&mMate){mMate.remove();mMate=null}$('found').disabled=!paired;
+  if(!p&&mMate){mMate.remove();mMate=null}const reach=both&&!stale&&d<=Math.max(10,Math.min(err*1.3,40));$('found').disabled=!reach;$('found').textContent=reach||!paired?'لقيته':'قرّب أكثر';
   $('dist').textContent=!paired?'ننتظر الماتش':!both?'لحظة…':near?'قريب منك مرة':d<1000?`${Math.round(d/5)*5} متر`:`${(d/1000).toFixed(1)} كم`;
   $('acc').textContent=both?`الدقة تقريبًا ${Math.round(err)} متر`:!paired?'باقي ما دخل اللعبة':'نحدد المواقع';
-  const T=geoErr===1?['إذن الموقع مقفّل','فعّله للمتصفح من إعدادات الجوال وحدّث الصفحة.']:!pos?['نحدد موقعك','يكون أسرع وأدق قريب من شباك أو برا.']:!paired?['اللي معه نفس رمزك باقي ما دخل','أول ما يمسح الكود من الشاشة يطلع لك هنا.']:stale?['اتصال الماتش وقف','ممكن قفل شاشته، هذا آخر مكان كان فيه.']:!p?['ننتظر موقع الماتش','لازم يسمح للموقع من جواله.']:near?['الماتش حولك، طالع يمين ويسار','ارفع رمزك فوق عشان يشوفك.']:['امش ناحية الماتش','اتبع السهم، والخريطة تتحدث وأنتم تمشون.'];
+  const T=geoErr===1?['إذن الموقع مقفّل','فعّله للمتصفح من إعدادات الجوال وحدّث الصفحة.']:!pos?['نحدد موقعك','يكون أسرع وأدق قريب من شباك أو برا.']:!paired?['اللي معه نفس رمزك باقي ما دخل','أول ما يمسح الكود من الشاشة يطلع لك هنا.']:stale?['اتصال الماتش وقف','ممكن قفل شاشته، هذا آخر مكان كان فيه.']:!p?['ننتظر موقع الماتش','لازم يسمح للموقع من جواله.']:m?.j&&reach?['الماتش يقول إنه لقاك','إذا هو جنبك اضغط لقيته من جوالك.']:near?['الماتش حولك، طالع يمين ويسار','ارفع رمزك فوق عشان يشوفك.']:['امش ناحية الماتش','اتبع السهم، والخريطة تتحدث وأنتم تمشون.'];
   $('st').textContent=T[0];$('sd').textContent=T[1];
   $('fresh').hidden=!(paired&&stale&&(!m||now()-m.t>30000));
 }
+
+/* ---------- close-up check: GPS can't tell one metre from ten, but small symbols on a screen can ---------- */
+const SLOT=20000,IDS=Object.keys(SYM);
+const codeOf=(who,slot)=>{let h=2166136261;for(const c of room+who+slot)h=Math.imul(h^c.charCodeAt(0),16777619)>>>0;const a=[...IDS],out=[];for(let i=0;i<3;i++){h=(Math.imul(h^h>>>15,2246822519)+i)>>>0;out.push(a.splice(h%a.length,1)[0])}return out};
+const icon=s=>`<svg viewBox="0 0 100 100" aria-hidden="true">${SYM[s][1]}</svg>`;
+let typed=[],wrong=0,rest=0;
+function drawMine(){const c=codeOf(id,now()/SLOT|0);$('mine').style.background=PAL[col][2];$('mine').innerHTML=c.map(icon).join('');$('mine').setAttribute('aria-label',c.map(s=>SYM[s][0]).join('، '));$('life').firstChild.style.width=100-(now()%SLOT)/SLOT*100+'%'}
+function drawSlots(){[...$('slots').children].forEach((e,i)=>{e.className=typed[i]?'on':'';e.innerHTML=typed[i]?icon(typed[i]):''})}
+function openMeet(){joining=true;typed=[];wrong=0;send();drawMine();drawSlots();$('mt').textContent='اضغط الرموز اللي في شاشة الماتش بالترتيب';show('meet');if(mateP()?.v)openJoin()}
+function tap(s){
+  if(at()!=='meet'||now()<rest||typed.length>2)return;typed.push(s);drawSlots();if(typed.length<3)return;
+  const n=now()/SLOT|0,ok=[n-1,n,n+1].some(x=>codeOf(want,x).join()===typed.join()); // allow for a code that just changed
+  if(ok&&paired){verified=true;send();setTimeout(()=>{if(at()==='meet')openJoin()},350);return}
+  wrong++;if(wrong%3===0)rest=now()+6000;
+  $('mt').textContent=wrong%3?'مو هذي، شف شاشة الماتش وجرّب مرة ثانية':'انتظر ثواني وجرّب مرة ثانية';$('slots').className='bad';
+  setTimeout(()=>{$('slots').className='';typed=[];drawSlots()},450);
+}
+$('pad').innerHTML=IDS.map(s=>`<button data-s="${s}" aria-label="${SYM[s][0]}">${icon(s)}</button>`).join('');
+$('pad').onclick=e=>{const b=e.target.closest('button');if(b)tap(b.dataset.s)};
+setInterval(()=>{if(at()==='meet')drawMine()},1000);
 
 /* ---------- join ---------- */
 const C=2*Math.PI*50;let ht=0,hi=0;
@@ -454,10 +493,10 @@ if(host)openHost();
 else if(!room){$('go').disabled=true;$('go').textContent='امسح الكود من الشاشة الكبيرة';}
 if(!host&&keep&&paired)$('go').textContent='كمّل اللعبة';
 $('go').onclick=begin;
-$('again').onclick=()=>{send({x:1});id=rnd(12);want=null;paired=done=joining=holding=false;peers.clear();tj=now();k=anyK();save();$('go').textContent='عطني رمزي';show('home');started=false};
+$('again').onclick=()=>{send({x:1});id=rnd(12);want=null;paired=done=verified=joining=holding=false;peers.clear();tj=now();k=anyK();save();$('go').textContent='عطني رمزي';show('home');started=false};
 $('retry').onclick=()=>location.reload();
 $('openMap').onclick=openMap;$('re').onclick=()=>{follow=true;fitAt=0;update()};
-$('found').onclick=openJoin;$('back').onclick=()=>{let_go();joining=false;send();openMap()};
+$('found').onclick=openMeet;$('back').onclick=$('back2').onclick=()=>{let_go();verified=joining=false;send();openMap()};
 $('fresh').onclick=()=>unpair('');
 $('lift').onclick=()=>{$('flag').style.background=PAL[col][2];$('flagArt').innerHTML=`<svg viewBox="0 0 100 100" fill="#fff">${SYM[sym][1]}</svg>`;show('flag')};
 const down=()=>{show('map');gl?.resize();update()};
